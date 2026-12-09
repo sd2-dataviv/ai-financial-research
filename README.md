@@ -1,0 +1,181 @@
+# AI Stock Intelligence (India)
+
+A self-hosted research analyst and portfolio monitor for NSE/BSE-listed companies, running on a local LLM.
+
+- **Research:** name a company, a sector, a set of competitors or your own portfolio, pick the parameters and history
+  (3, 5 or 10 years), and get a sectioned report in the browser plus a PDF, a PowerPoint deck and an Excel workbook.
+- **Monitoring:** holdings and watchlist are checked on a daily schedule for exchange filings, news, price and volume
+  signals, shareholding changes and upcoming events. News is grouped into events and classified by severity
+  (Critical / Important / Informational) and verification (filing / media report / unconfirmed). An evening brief
+  explains what changed and why it matters.
+
+Everything is free-data and single-user (no login), meant to run on your own machine or LAN.
+
+> For research and information only. Not investment advice. The app makes no buy or sell recommendations.
+
+## How it works
+
+**Python computes every number, and the LLM only interprets.** Statements, ratios, CAGR, valuation multiples,
+indicators, peer ranks and scenarios are calculated deterministically and put into a fact sheet. Each agent (planner,
+company, sector, fundamental, technical, news, risk, report writer, daily intelligence) receives only the facts it
+needs and must answer in a fixed JSON schema.
+
+Every paragraph carries a label:
+- *Verified fact*
+- *Reported*
+- *AI interpretation*
+- *Background (unverified)*
+
+A validator then checks every figure in the AI's text against the computed data and flags any figure it cannot match.
+Each report ends with appendices covering sources, data dates, assumptions and methodology. Every LLM call is logged
+with its input and output on the **AI Agents** page.
+
+| Service | Role |
+|---|---|
+| `web` (Next.js, port 3000) | The UI. It proxies `/api` to the API. |
+| `api` (FastAPI, port 8000) | REST API. On start it runs migrations and loads the symbol and sector lists. |
+| `worker` | Data fetching, analytics and document rendering (Celery queues `data` and `render`) |
+| `worker-llm` | All LLM calls, one at a time (queue `llm`), because Ollama serves one request at a time |
+| `beat` | A one-minute tick that starts monitoring stages when they are due |
+| `db` | PostgreSQL 16 with pgvector, for data and news embeddings |
+| `redis` | Celery broker and cache |
+
+## Requirements
+
+- Docker with Compose
+- An Ollama server reachable from the containers, with:
+  - `gpt-oss:20b` for writing and classification
+  - `bge-m3` for news embeddings (`ollama pull bge-m3`)
+
+  Other models can be chosen on the Settings page.
+- Internet access for the free data sources
+
+## Start
+
+```bash
+cp .env.example .env        # set OLLAMA_URL if your Ollama is elsewhere
+docker compose up -d --build
+```
+
+Open http://localhost:3000. The sidebar shows the status of the database, the LLM and the cache. The first start takes
+about a minute while the NSE symbol master (~2,600 companies) and the Nifty sector lists load.
+
+Host ports:
+- 3000: web
+- 8010: API, with interactive docs at http://localhost:8010/docs
+- 5433: Postgres
+- 6380: Redis
+
+Postgres and Redis use non-default ports so they don't clash with local installations.
+
+## Using it
+
+1. **AI Research.** Either type a request and choose *Plan with AI*, or fill in the builder:
+   - research type
+   - companies or sector
+   - history
+   - parameter groups
+   - outputs
+
+   A company deep dive takes about 3–5 minutes on `gpt-oss:20b`; a sector report takes longer. Progress shows live.
+   Builder setups can be saved as templates.
+2. **Reports & Presentations.** Read the report in the browser, see the figures the validator flagged, and download
+   the PDF, PPTX or XLSX. Use *Printable* for the HTML version.
+3. **Fundamental & Technical.** For any stock: an interactive chart (candles with SMA 20/50/200, volume, RSI, MACD
+   and optional Bollinger bands), financial tables, ratios, technical levels, peers, news and filings. Sector pages
+   list their constituents.
+4. **Portfolio and Watchlist.** Add holdings or import a CSV. Zerodha Console exports work, as does any file with
+   `symbol,quantity,avg_price` columns (see `samples/holdings_sample.csv`).
+5. **Automation & Schedule.** All times are IST. Market stages run on weekdays; news runs every day:
+
+   | Stage | Default timing |
+   |---|---|
+   | Pre-market | 08:30 |
+   | Market hours | every 15 min, 09:15–15:30 |
+   | News | every 60 min, 07:00–22:00 |
+   | Post-market | 16:15 |
+   | Evening brief | 19:00 |
+
+   Change the times, switch stages on or off, or use *Run now*.
+6. **News Intelligence.** Browse event clusters with filters, exchange filings, and alerts. Edit alert rules and
+   thresholds under **Settings**, where you can also create custom sectors (for example Defence) and test the LLM
+   connection.
+
+## Data sources (free)
+
+| Data | Source |
+|---|---|
+| Symbols | NSE `EQUITY_L.csv` |
+| Sectors | Nifty sector index constituent files (niftyindices.com) |
+| Prices, statements, profiles | Yahoo Finance (`.NS`), end-of-day and adjusted |
+| Filings, results, board meetings, corporate actions, insider trades, shareholding | NSE public RSS feeds |
+| News | Google News RSS (India edition), Economic Times, Livemint, Moneycontrol |
+| Regulators | SEBI and RBI press releases |
+
+### Limitations
+
+- **Fundamentals cover about 4 fiscal years.** That is all Yahoo provides for Indian companies. Reports state the
+  actual coverage. Banking-specific metrics such as NIM and GNPA are not in the free data.
+- **Prices are end-of-day or delayed.** Intraday checks use delayed 15-minute bars.
+- **Filings history starts when you install the app.** The NSE RSS feeds hold recent items only.
+- **USD reporters are converted.** Companies that report in USD, such as Infosys, are converted to INR: income and
+  cash-flow items at the period-average exchange rate, balance sheets at the period-end rate. The P/E and P/B are
+  cross-checked against Yahoo's, and large differences are flagged.
+
+## Development
+
+The backend needs Python 3.12. Run from `backend/` against the compose database and Redis:
+
+```bash
+python -m venv .venv && .venv/Scripts/pip install -r backend/requirements.txt   # Windows path
+cd backend
+export DATABASE_URL=postgresql+psycopg://asi:asi@localhost:5433/asi REDIS_URL=redis://localhost:6380/0 DATA_DIR=../data
+alembic upgrade head && python -m app.bootstrap
+uvicorn app.main:app --reload
+celery -A app.worker.celery_app worker -Q data,render,llm -c 2 --pool=solo   # --pool=solo on Windows
+pytest
+```
+
+The frontend needs Node 20 or later:
+
+```bash
+cd frontend && npm install && npm run dev   # proxies /api to http://localhost:8000
+```
+
+PDF rendering uses WeasyPrint, which needs Pango. It works in the Docker image; on Windows, use Docker for PDFs.
+
+### Browser smoke test
+
+`e2e/ui_smoke.py` drives the running app at http://localhost:3000 with Playwright and the installed Microsoft Edge (no browser download). It covers:
+
+- every sidebar page
+- stock search and the price chart
+- adding and removing a watchlist item
+- the news tabs
+- the report viewer and its PDF/PPTX/XLSX downloads
+- the AI research planner, which plans only and never starts a run
+- the LLM connection test
+- the phone-width menu and horizontal overflow
+
+It prints PASS/FAIL per check and saves screenshots to `e2e/ui/`.
+
+```bash
+.venv/Scripts/pip install playwright
+.venv/Scripts/python e2e/ui_smoke.py
+```
+
+## Project layout
+
+```
+backend/app/
+  api/          REST routes
+  providers/    market (yfinance), exchange (NSE RSS), news, symbols, cache, http
+  analytics/    fundamentals, technicals, peers, scenario, portfolio, metrics catalog
+  research/     spec, fact sheet, sections, tables, validator, pipeline
+  agents/       planner, news classifier, section writers (prompt + schema each)
+  llm/          Ollama client (JSON-schema output, retries, run logging)
+  outputs/      charts (matplotlib), PDF (WeasyPrint), PPTX, XLSX
+  monitoring/   schedule, signals, news pipeline, alerts, stages, daily brief
+  worker/       Celery app and tasks
+frontend/       Next.js app (one page per navigation item)
+```

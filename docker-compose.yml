@@ -1,0 +1,72 @@
+name: ai-stock-intelligence
+
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  volumes:
+    - appdata:/data
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_started
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: asi
+      POSTGRES_PASSWORD: asi
+      POSTGRES_DB: asi
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"   # host 5433: this PC already runs Postgres on 5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U asi -d asi"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"   # host 6380: this PC already runs Redis on 6379
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    command: sh -c "alembic upgrade head && python -m app.bootstrap && uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-keep-alive 75"
+    ports:
+      - "8010:8000"   # host 8010: 8000 is used by another project on this PC
+
+  # Data fetching, analytics and rendering (parallel).
+  worker:
+    <<: *backend
+    command: celery -A app.worker.celery_app worker -Q data,render -c 4 -n data@%h --loglevel=INFO
+
+  # All LLM calls: one at a time, because Ollama serves requests sequentially.
+  worker-llm:
+    <<: *backend
+    command: celery -A app.worker.celery_app worker -Q llm -c 1 -n llm@%h --loglevel=INFO
+
+  # Fires a tick every minute; the tick runs any monitoring stage that is due.
+  beat:
+    <<: *backend
+    command: celery -A app.worker.celery_app beat --loglevel=INFO -s /tmp/celerybeat-schedule
+
+  web:
+    build: ./frontend
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  appdata:

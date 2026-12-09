@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/* Tokens: neutral surfaces + one accent; chart and status colours from the validated dataviz palette. */
+@theme {
+  --color-page: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-ink: #191919;
+  --color-ink-2: #666666;
+  --color-ink-3: #9c9c9c;
+  --color-line: #e7e7e7;
+  --color-line-2: #c2c2c2;
+  --color-accent: #257de0;
+  --color-accent-strong: #1b64be;
+  --color-accent-soft: #eef5fd;
+  --color-pos: #006c10;
+  --color-neg: #c62f30;
+  --color-critical: #dc3c3d;
+  --color-serious: #f18a59;
+  --color-warning: #fbb315;
+  --color-good: #0aac23;
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
+  --color-series-3: #00b894;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html, body { background: var(--color-page); color: var(--color-ink); }
+body { font-family: var(--font-sans); font-size: 14px; }
+.tnum { font-variant-numeric: tabular-nums; }
+::selection { background: #cce3fd; }

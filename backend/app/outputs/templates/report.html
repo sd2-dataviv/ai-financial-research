@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ r.title }}</title>
+<style>
+  @page {
+    size: A4; margin: 18mm 16mm 20mm 16mm;
+    @bottom-left { content: "{{ short_disclaimer }}"; font-size: 7pt; color: #666; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 7.5pt; color: #666; }
+  }
+  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+  * { box-sizing: border-box; }
+  body { font-family: "DejaVu Sans", "Noto Sans", sans-serif; font-size: 9.5pt; line-height: 1.45; color: #191919; }
+  h1 { font-size: 24pt; margin: 0 0 6mm; line-height: 1.15; }
+  h2 { font-size: 14pt; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 1px solid #c2c2c2; page-break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 5mm 0 2mm; page-break-after: avoid; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; }
+  .cover .kicker { font-size: 10pt; color: #257de0; font-weight: bold; letter-spacing: 0.04em; text-transform: uppercase; }
+  .cover .meta { font-size: 9.5pt; color: #666; }
+  .cover .meta td { padding: 1mm 6mm 1mm 0; }
+  .cover .disc { font-size: 8pt; color: #666; border-top: 1px solid #c2c2c2; padding-top: 3mm; }
+  .toc { page-break-after: always; }
+  .toc ol { padding-left: 5mm; }
+  .toc li { margin: 1.4mm 0; }
+  .toc a { color: #191919; text-decoration: none; }
+  .toc a::after { content: leader('.') target-counter(attr(href), page); color: #666; }
+  section.s { page-break-before: always; }
+  p { margin: 0 0 2.6mm; text-align: left; }
+  .basis { display: inline-block; font-size: 6.5pt; padding: 0.3mm 1.5mm; border-radius: 2mm; margin-right: 1.5mm;
+           vertical-align: 1px; border: 1px solid #c2c2c2; color: #666; text-transform: uppercase; letter-spacing: .03em; }
+  .basis.verified_fact { border-color: #257de0; color: #1b64be; }
+  .basis.reported_news { border-color: #f2a600; color: #8a5b00; }
+  .basis.model_background { border-style: dashed; }
+  .keypoints { background: #f4f8fd; border-left: 3px solid #257de0; padding: 2.5mm 4mm; margin: 3mm 0 4mm; page-break-inside: avoid; }
+  .keypoints b { font-size: 8.5pt; color: #666; text-transform: uppercase; letter-spacing: .03em; }
+  .keypoints ul { margin: 1mm 0 0; padding-left: 4mm; }
+  figure { margin: 3mm 0 4mm; page-break-inside: avoid; }
+  figure img { width: 100%; }
+  figcaption { font-size: 7.5pt; color: #666; margin-top: 1mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 1mm; font-size: 7.8pt; page-break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  th { text-align: left; color: #666; font-weight: bold; border-bottom: 1px solid #c2c2c2; padding: 1.2mm 1.5mm; }
+  td { border-bottom: 1px solid #e7e7e7; padding: 1.1mm 1.5mm; font-variant-numeric: tabular-nums; vertical-align: top; }
+  td.num, th.num { text-align: right; }
+  .tnote { font-size: 7pt; color: #666; margin: 0 0 4mm; }
+  .tblock { page-break-inside: avoid; }
+  .flag { font-size: 8pt; border-left: 3px solid #f18a59; padding: 1mm 3mm; margin: 1.5mm 0; }
+  .sources li { font-size: 7.5pt; margin: 0.8mm 0; word-break: break-all; }
+  .muted { color: #666; }
+  .err { color: #dc3c3d; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div>
+    <div class="kicker">{{ type_label }} &middot; Equity Research</div>
+    <h1>{{ r.title }}</h1>
+    <table class="meta">
+      <tr><td>Prepared</td><td>{{ created }}</td></tr>
+      <tr><td>Coverage</td><td>{{ subject }}</td></tr>
+      <tr><td>History</td><td>{{ r.spec.history_years }} years requested</td></tr>
+      {% for k, v in (r.appendix.data_dates or {}).items() %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
+      <tr><td>Analysis</td><td>Computed financial data + local AI model ({{ r.model or "LLM" }})</td></tr>
+    </table>
+  </div>
+  <div class="disc"><b>Important:</b> {{ disclaimer }}</div>
+</div>
+
+<div class="toc">
+  <h2>Contents</h2>
+  <ol>
+    {% for s in r.sections %}<li><a href="#{{ s.id }}">{{ s.title }}</a></li>{% endfor %}
+    <li><a href="#appendix">Appendix: sources, data dates, assumptions and methodology</a></li>
+  </ol>
+  <h3>How to read this report</h3>
+  <p class="muted">Each paragraph carries a label:
+    <span class="basis verified_fact">Verified fact</span> computed from data or stated in an exchange filing;
+    <span class="basis reported_news">Reported</span> from a news report;
+    <span class="basis ai_interpretation">AI interpretation</span> analysis of the facts by the AI model;
+    <span class="basis model_background">Background</span> general knowledge from the AI model, not verified against this report's data.
+    Tables and charts are computed directly from source data. {% if r.flags %}{{ r.flags|length }} figure(s) in the text could not be matched to the computed data and are listed in the appendix.{% endif %}
+  </p>
+</div>
+
+{% for s in r.sections %}
+<section class="s" id="{{ s.id }}">
+  <h2>{{ loop.index }}. {{ s.title }}</h2>
+  {% if s.error %}<p class="err">This section could not be generated: {{ s.error }}</p>{% endif %}
+  {% for p in s.paragraphs %}
+    <p><span class="basis {{ p.basis }}">{{ basis_labels[p.basis] }}</span>{{ p.text }}</p>
+  {% endfor %}
+  {% if s.key_points %}
+  <div class="keypoints"><b>Key points</b><ul>{% for k in s.key_points %}<li>{{ k }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  {% for c in s.charts %}
+  <figure><img src="{{ c.path }}" alt="{{ c.title }}"><figcaption>{{ c.title }}. {{ c.caption }}</figcaption></figure>
+  {% endfor %}
+  {% for t in s.tables %}
+  <div class="{{ 'tblock' if t.rows|length < 14 else '' }}">
+    <h3>{{ t.title }}</h3>
+    <table>
+      <thead><tr>{% for c in t.columns %}<th class="{{ 'num' if not loop.first }}">{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in t.rows %}<tr>{% for cell in row %}<td class="{{ 'num' if not loop.first and t.id not in ('news','filings','governance_events','regulatory','officers','constituents') }}">{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+    {% if t.note %}<div class="tnote">{{ t.note }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
+
+<section class="s" id="appendix">
+  <h2>Appendix</h2>
+  <h3>A. Data dates</h3>
+  <table><tbody>{% for k, v in (r.appendix.data_dates or {}).items() %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</tbody></table>
+  <h3>B. Assumptions and data notes</h3>
+  <ul>{% for a in r.appendix.assumptions or [] %}<li>{{ a }}</li>{% endfor %}</ul>
+  <h3>C. Methodology</h3>
+  <table><thead><tr><th>Measure</th><th>Definition</th></tr></thead>
+    <tbody>{% for m in r.appendix.methodology or [] %}<tr><td>{{ m.metric }}</td><td>{{ m.method }}</td></tr>{% endfor %}</tbody></table>
+  <h3>D. Figures not matched to computed data</h3>
+  {% if r.flags %}
+    <p class="muted">The automatic check could not trace these figures in the AI-written text to the computed data. Treat them as unverified.</p>
+    {% for f in r.flags %}<div class="flag"><b>{{ f.section_title }}:</b> "{{ f.value }}" &mdash; {{ f.context }}</div>{% endfor %}
+  {% else %}
+    <p class="muted">Every figure in the text matched the computed data.</p>
+  {% endif %}
+  <h3>E. Sources</h3>
+  <ol class="sources">{% for s in r.sources %}<li>[{{ s.id }}] {{ s.title }}{% if s.publisher %} &mdash; {{ s.publisher }}{% endif %}{% if s.as_of %} ({{ s.as_of }}){% endif %}{% if s.url %}<br><span class="muted">{{ s.url }}</span>{% endif %} <span class="muted">Accessed {{ s.accessed }}.</span></li>{% endfor %}</ol>
+  <h3>F. Disclaimer</h3>
+  <p>{{ disclaimer }}</p>
+</section>
+</body>
+</html>
