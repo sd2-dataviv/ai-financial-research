@@ -1,0 +1,118 @@
+# WorkflowHub application manifest. Copied to the root of the upload zip by
+# scripts/make_workflowhub_zip.py. No `path` and no inputs/outputs: that makes it an APPLICATION.
+name: AI Stock Intelligence
+key: ai-financial-research            # permanent id: never change it (a re-upload with the same key = new version)
+description: AI equity research, reports and daily portfolio monitoring for Indian (NSE/BSE) stocks, using a local LLM.
+
+entrypoint:
+  type: http
+  port: 3000                          # container port of the `web` service (Next.js)
+
+# Shared API for other apps and AI agents (WorkflowHub: Sharing -> Agent access (MCP) -> Expose to agents).
+# Paths are relative to base_path (/stocks/search = /api/stocks/search). WorkflowHub calls as the person asking
+# and adds a signed X-Wfh-User header; the app checks it (backend/app/platform_auth.py) and, being single-user,
+# only answers its owner. Read-only except: add_to_watchlist, plan_research and start_research.
+api:
+  base_path: /api
+  endpoints:
+    - key: search_companies
+      method: GET
+      path: /stocks/search
+      description: Find NSE-listed companies by name or symbol. Returns symbol, name and sector.
+      params:
+        - {name: q, type: text, required: true}
+        - {name: limit, type: number, required: false}
+
+    - key: stock_analysis
+      method: GET
+      path: /stocks/{symbol}/analysis
+      description: Fundamentals, valuation, technical indicators and signals for one NSE symbol (e.g. RELIANCE), computed from data.
+      params:
+        - {name: years, type: number, required: false}
+
+    - key: stock_peers
+      method: GET
+      path: /stocks/{symbol}/peers
+      description: Peer comparison table for one NSE symbol, with ranks against its sector.
+
+    - key: market_overview
+      method: GET
+      path: /market/overview
+      description: Nifty indices and sector index moves for the latest trading day.
+
+    - key: get_portfolio
+      method: GET
+      path: /portfolio
+      description: The owner's holdings valued at the latest close, with P&L, sector allocation and concentration.
+
+    - key: get_watchlist
+      method: GET
+      path: /watchlist
+      description: The owner's watchlist with latest prices.
+
+    - key: add_to_watchlist
+      method: POST
+      path: /watchlist
+      description: Add an NSE symbol to the watchlist so it is monitored daily for news, filings and signals.
+      params:
+        - {name: symbol, type: text, required: true}
+        - {name: notes, type: text, required: false}
+
+    - key: latest_daily_brief
+      method: GET
+      path: /daily-reports/latest
+      description: The latest evening intelligence brief - what changed for each holding and watchlist company, and why it matters.
+
+    - key: list_news
+      method: GET
+      path: /news
+      description: Classified news events (severity, category, verification) for tracked companies.
+      params:
+        - {name: symbol, type: text, required: false}
+        - {name: severity, type: text, required: false}
+        - {name: days, type: number, required: false}
+        - {name: limit, type: number, required: false}
+
+    - key: list_alerts
+      method: GET
+      path: /alerts
+      description: Recent monitoring alerts (critical / important / informational).
+      params:
+        - {name: days, type: number, required: false}
+        - {name: severity, type: text, required: false}
+        - {name: unread_only, type: boolean, required: false}
+
+    - key: plan_research
+      method: POST
+      path: /research/plan
+      description: Turn a plain-language request (e.g. "Deep dive on Tata Steel, 5 years, focus on debt") into a research spec. Does not start a run.
+      params:
+        - {name: text, type: text, required: true}
+
+    - key: start_research
+      method: POST
+      path: /research/jobs
+      description: Start a research job. research_type is company, sector, comparison or portfolio; entities are NSE symbols, comma-separated (e.g. "ITC, TCS"), or one sector slug (e.g. banking); history_years is 3, 5 or 10. Returns a job id; a deep dive takes a few minutes.
+      params:
+        - {name: research_type, type: text, required: true}
+        - {name: entities, type: text, required: false}
+        - {name: history_years, type: number, required: false}
+        - {name: instructions, type: text, required: false}
+
+    - key: research_job_status
+      method: GET
+      path: /research/jobs/{job_id}
+      description: Progress and result of a research job; when done it carries the report id.
+
+    - key: list_reports
+      method: GET
+      path: /reports
+      description: Finished research reports, newest first.
+      params:
+        - {name: q, type: text, required: false}
+        - {name: limit, type: number, required: false}
+
+    - key: get_report
+      method: GET
+      path: /reports/{rid}
+      description: One research report - every section's text with its basis labels, tables, flagged figures and sources.

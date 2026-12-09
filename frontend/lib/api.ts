@@ -1,3 +1,5 @@
+import { signIn } from "./platformAuth";
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -8,10 +10,18 @@ export class ApiError extends Error {
 
 export async function api<T = any>(path: string, init?: RequestInit): Promise<T> {
   const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
-  const r = await fetch(`/api${path}`, {
-    ...init,
-    headers: isForm ? init?.headers : { "Content-Type": "application/json", ...(init?.headers || {}) },
-  });
+  const send = () =>
+    fetch(`/api${path}`, {
+      ...init,
+      headers: isForm ? init?.headers : { "Content-Type": "application/json", ...(init?.headers || {}) },
+    });
+  let r = await send();
+  // On WorkflowHub the session cookie can expire; sign in again with the current platform login once.
+  if (r.status === 401 && !path.startsWith("/auth/")) {
+    const state = await signIn({ force: true });
+    if (state.mode === "signed-in") r = await send();
+    else if (state.mode === "signed-out") window.dispatchEvent(new Event("asi:signed-out"));
+  }
   if (!r.ok) {
     let msg = r.statusText;
     try {

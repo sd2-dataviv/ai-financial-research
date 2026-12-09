@@ -147,7 +147,14 @@ with sync_playwright() as p:
     page.goto(BASE + "/settings")
     settle(page)
     page.get_by_role("button", name="Test connection").click()
-    page.wait_for_timeout(8000)
+    # Up to 2 minutes: Ollama may first have to load gpt-oss:20b if another client swapped models.
+    spin = page.get_by_role("button", name="Test connection").locator("svg.animate-spin")
+    try:
+        spin.wait_for(state="attached", timeout=5000)  # the request has started...
+    except Exception:
+        pass  # ...or it already finished
+    spin.wait_for(state="detached", timeout=120000)
+    page.wait_for_timeout(500)
     txt = page.locator("main").inner_text()
     m = re.search(r"(Connected[^\n]*|OK[^\n]*|ms[^\n]*)", txt)
     check("settings: LLM test connection", not error_boxes(page) and m, m.group(0)[:120] if m else "no result text")

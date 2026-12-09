@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from app.analytics.metrics_catalog import GROUP_IDS, PARAMETER_GROUPS
 
@@ -19,6 +19,16 @@ class ResearchSpec(BaseModel):
     sections: list[str] | None = None  # None -> derived from parameters
     instructions: str | None = None
     title: str | None = None
+
+    @field_validator("entities", mode="before")
+    @classmethod
+    def _entities(cls, v, info: ValidationInfo):
+        """Accept a list or a comma-separated string ("ITC, TCS"), as API callers and AI agents send it.
+        NSE symbols are upper case; a sector slug is lower case."""
+        items = v.split(",") if isinstance(v, str) else (v or [])
+        sector = info.data.get("research_type") == "sector"
+        out = [str(x).strip() for x in items if str(x).strip()]
+        return [x.lower() if sector else x.upper() for x in out]
 
     @field_validator("parameters")
     @classmethod

@@ -62,3 +62,12 @@ def test_leaked_basis_labels_are_stripped():
     assert strip_labels("ROE of 31.1% (verified_fact).") == "ROE of 31.1%."
     assert strip_labels("upside (scenario_base). However") == "upside. However"
     assert strip_labels("EPS (diluted) rose; RSI (14) is 42") == "EPS (diluted) rose; RSI (14) is 42"
+
+
+def test_research_spec_entities_from_text_or_list():
+    from app.research.spec import ResearchSpec
+    assert ResearchSpec(research_type="company", entities="itc").entities == ["ITC"]
+    assert ResearchSpec(research_type="comparison", entities="ITC, tcs ,, INFY").entities == ["ITC", "TCS", "INFY"]
+    assert ResearchSpec(research_type="comparison", entities=["itc", " TCS "]).entities == ["ITC", "TCS"]
+    assert ResearchSpec(research_type="sector", entities="Banking").entities == ["banking"]
+    assert ResearchSpec().entities == []

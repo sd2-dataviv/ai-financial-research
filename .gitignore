@@ -11,3 +11,6 @@ frontend/out/
 e2e/ui/
 *.tsbuildinfo
 next-env.d.ts
+
+# WorkflowHub upload zip (build artefact, not source)
+dist/

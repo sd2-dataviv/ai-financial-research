@@ -122,6 +122,59 @@ Postgres and Redis use non-default ports so they don't clash with local installa
   cash-flow items at the period-average exchange rate, balance sheets at the period-end rate. The P/E and P/B are
   cross-checked against Yahoo's, and large differences are flagged.
 
+## Deploying to WorkflowHub
+
+The app uploads to WorkflowHub as an **application** (a `node.yaml` with no `path`, plus a docker-compose file). Build the upload zip:
+
+```bash
+.venv/Scripts/python scripts/make_workflowhub_zip.py   # -> dist/ai-financial-research-workflowhub.zip
+```
+
+The zip has `node.yaml` and `docker-compose.yml` at its root, taken from `deploy/workflowhub/`, plus `backend/`, `frontend/`, `samples/` and this README. Before writing the zip, the script checks the platform's rules:
+
+- the 10,000-file and 500 MB limits
+- a Dockerfile in every `build:` folder
+- container-only ports
+- no folder mounts and no `env_file`
+- no `.env` in the zip
+
+The platform compose file differs from the local one in five ways:
+
+- `AUTH_MODE: platform` turns on WorkflowHub sign-in.
+- Only `web` publishes a port, and only the container port (3000).
+- Every service spells out its own `environment`, with no YAML anchors and no `.env`.
+- Data is in named volumes.
+- The API starts serving right after migrations and runs the first-run bootstrap in the background, so the platform's 30-second start-up check passes.
+
+**Sign-in on WorkflowHub** (`backend/app/platform_auth.py`, `frontend/lib/platformAuth.ts`):
+
+- `GET /api/auth/platform-config` returns `{"sso_enabled": true}`, so the platform puts its sign-in gate in front of the app.
+- The page sends the platform token to `POST /api/auth/platform-session`. The backend verifies it with the platform's auth service (`WFH_AUTH_SERVICE_URL`/tokens/details). On success it stores the session in an HttpOnly cookie, so downloads and chart images are authenticated too.
+- Every `/api` route except `/api/auth/*` requires a verified user. Any error fails closed with a 401.
+- When the app is opened outside the gate, it shows a form that signs in with the platform email and password.
+- **The app is single-user.** The first platform user to sign in through the browser becomes its owner, and only that person gets in, in the browser or through an agent. The owner is recorded by email and by platform user id. An optional `ALLOWED_EMAILS` environment value (comma-separated) on the backend services replaces this with a fixed list. Everyone on the list shares the same portfolio and watchlist.
+
+**Agent access (shared API).** `node.yaml` declares 15 endpoints under `api:` (base path `/api`) for other apps and AI agents:
+
+- reads: company search, stock analysis and peers, market overview, portfolio, watchlist, the latest daily brief, news, alerts, research job status, and reports
+- writes: add to watchlist, plan research, start a research job
+
+Nothing that deletes data or changes settings is shared. To turn it on after uploading, open the app → Sharing → Agent access (MCP) → Expose to agents.
+
+WorkflowHub forwards each call with a signed `X-Wfh-User` header naming the person asking. The backend checks it:
+
+- it is a JWT (HS256) signed with `WFH_APP_API_SECRET`, with audience `WFH_APP_API_AUDIENCE` and issuer `workflowhub`; WorkflowHub injects both values at start
+- a bad signature, audience, issuer or expiry gets 401, and the request never falls back to another credential
+- a valid person who is not the owner gets 403
+
+From a script, call an endpoint with the owner's platform token: `curl https://<app>.instaviv.in/api/portfolio -H "X-Auth-Token: <platform token>"`.
+
+The local `docker compose up` leaves `AUTH_MODE` unset, so it runs without a login.
+
+The workers reach Ollama at `OLLAMA_URL` (default `http://192.168.0.84:11434`). That address must be reachable from the WorkflowHub host.
+
+To upload: open WorkflowHub's upload page, choose the zip and watch the build log. The first start takes about a minute. Then open the app right away, so that you become its owner. Uploading again with the same `key` creates a new version.
+
 ## Development
 
 The backend needs Python 3.12. Run from `backend/` against the compose database and Redis:

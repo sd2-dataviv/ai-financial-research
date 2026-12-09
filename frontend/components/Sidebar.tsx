@@ -6,6 +6,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { signOut } from "@/lib/platformAuth";
+import { useAuth } from "./AuthGate";
 import { cx } from "./ui";
 
 const NAV = [
@@ -27,6 +29,7 @@ export default function Sidebar() {
   const dash = useQuery({ queryKey: ["dashboard"], queryFn: () => api("/dashboard"), refetchInterval: 60_000 });
   const unread = dash.data?.unread_alerts ?? 0;
   const h = health.data;
+  const auth = useAuth();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);  // close the phone drawer after navigating
 
@@ -70,6 +73,12 @@ export default function Sidebar() {
         <Health label="Database" ok={h?.db?.ok} loading={health.isLoading} />
         <Health label={`LLM ${h?.llm?.model ?? ""}`} ok={h?.llm?.ok && h?.llm?.model_available} loading={health.isLoading} />
         <Health label="Cache" ok={h?.redis?.ok} loading={health.isLoading} />
+        {auth.mode === "signed-in" && (
+          <div className="mt-2 flex items-center gap-2 border-t border-line pt-2">
+            <span className="truncate" title={auth.user.email}>{auth.user.name || auth.user.email}</span>
+            <button className="ml-auto shrink-0 text-accent hover:underline" onClick={() => signOut()}>Sign out</button>
+          </div>
+        )}
       </div>
     </aside>
     </>
