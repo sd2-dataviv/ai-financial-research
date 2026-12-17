@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Stock Intelligence: User Guide</title>
+<style>
+  @page { size: A4; margin: 17mm 17mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font: 10.3pt/1.5 "Segoe UI", "Noto Sans", Arial, sans-serif; color: #1b2430; margin: 0; }
+  h1 { font-size: 25pt; line-height: 1.15; margin: 0 0 6pt; letter-spacing: -.01em; }
+  h2 { font-size: 14.5pt; margin: 20pt 0 5pt; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 11pt 0 3pt; break-after: avoid; }
+  p { margin: 0 0 6pt; }
+  .lead { font-size: 11.5pt; color: #4a5563; margin-bottom: 12pt; }
+  ul, ol { margin: 0 0 7pt; padding-left: 16pt; }
+  li { margin-bottom: 2.5pt; }
+  a { color: #1a5fb4; }
+  table { width: 100%; border-collapse: collapse; margin: 5pt 0 9pt; font-size: 9.6pt; line-height: 1.42; }
+  th { text-align: left; font-weight: 600; color: #4a5563; border-bottom: 1pt solid #9aa5b1; padding: 4pt 8pt 4pt 0; }
+  td { vertical-align: top; border-bottom: .6pt solid #d8dee5; padding: 4.5pt 8pt 4.5pt 0; }
+  tr { break-inside: avoid; }
+  td:first-child { font-weight: 600; }
+  .top { border-top: 2.2pt solid #247be0; }
+  .top td:first-child { font-weight: 400; color: #4a5563; width: 26%; }
+  figure { margin: 8pt 0 11pt; break-inside: avoid; }
+  figure img { display: block; width: 100%; border: .7pt solid #cfd6de; border-radius: 4pt; }
+  figcaption { font-size: 8.8pt; color: #5b6674; margin-top: 3pt; }
+  code { font-family: Consolas, monospace; font-size: 9.3pt; background: #f0f3f6; padding: 0 3pt; border-radius: 2pt; }
+  pre { font: 9.3pt/1.45 Consolas, monospace; background: #f0f3f6; padding: 7pt 9pt; margin: 4pt 0 8pt; border-radius: 3pt; break-inside: avoid; }
+  .note { background: #fff8e6; border: .7pt solid #ecd9a3; border-radius: 4pt; padding: 7pt 10pt; margin: 8pt 0 10pt; break-inside: avoid; }
+  .side { display: grid; grid-template-columns: 1fr 78mm; gap: 8mm; align-items: start; }
+  .side figure { margin-top: 2pt; }
+  .mid { width: 76%; }
+  .keep { break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>AI Stock Intelligence</h1>
+<p class="lead">User guide. Research Indian listed companies and sectors, get the result as a report and a presentation, and have your portfolio watched every day.</p>
+
+<table class="top">
+  <tr><td>Covers</td><td>Companies listed on NSE, and their sectors</td></tr>
+  <tr><td>You get</td><td>Reports (PDF, PowerPoint, Excel), a daily brief, and alerts on news, filings and prices</td></tr>
+  <tr><td>Sign in</td><td>With your platform account, at <a href="https://frontend.instavivai.com">https://frontend.instavivai.com</a></td></tr>
+  <tr><td>Works on</td><td>A web browser, on a computer or a phone</td></tr>
+</table>
+
+<div class="note"><b>For research and information only.</b> The app gives no investment advice and no buy or sell recommendations. Its data is free, public and sometimes delayed. Check important figures at the original source before you act on them.</div>
+
+<h2>1. First use</h2>
+<ol>
+  <li>Sign in to the platform and open <b>AI Stock Intelligence</b>. You are signed in to the app automatically.</li>
+  <li>Open <b>Settings</b>. In the <b>AI model</b> box, press <b>Test connection</b>. Green ticks mean the app is ready.</li>
+  <li>If the box says <i>No API key is set yet</i>, create a key on the platform under <b>Settings &rarr; API Keys</b>. Paste it into the app's <b>API key</b> box and press <b>Save</b>.</li>
+  <li>Add your holdings (section 2), so that daily monitoring has something to watch.</li>
+</ol>
+<p><b>The app belongs to one person.</b> The first person to sign in becomes its owner. Anyone else sees <i>This app is private to its owner</i>.</p>
+
+<h2>2. Add your holdings and watchlist</h2>
+<figure class="mid"><img src="img/portfolio.png" alt="Portfolio page with the menu on the left, import and add buttons, totals and a table of holdings"><figcaption>The Portfolio page, with example holdings. The menu on the left opens every other page. On a phone, tap the menu button at the top.</figcaption></figure>
+<p><b>One at a time:</b> open <b>Portfolio</b>, press <b>Add holding</b>, search for the company, enter the quantity and average buy price, and press <b>Save</b>.</p>
+<p><b>From a file:</b> press <b>Import CSV</b>. A holdings export from Zerodha Console works, and so does any CSV file with these three columns:</p>
+<pre>symbol,quantity,avg_price
+RELIANCE,40,1285.50
+INFY,50,1520.25</pre>
+<p>First choose how to import: <b>update matching, add new</b>, or <b>replace all holdings</b>.</p>
+<p><b>Companies you don't own:</b> add them on the <b>Watchlist</b> page. They get the same daily monitoring.</p>
+
+<h2>3. Run a research report</h2>
+<div class="side">
+<div>
+<p>Open <b>AI Research</b>. There are two ways to start.</p>
+<p><b>Describe it.</b> Type what you want in plain English and press <b>Plan with AI</b>. The app fills in the form below. Check it before you run it.</p>
+<p><b>Fill in the form yourself.</b></p>
+<ol>
+  <li>Choose the <b>research type</b>.</li>
+  <li>Choose the company, the sector, or 2 to 6 companies to compare.</li>
+  <li>Choose the history, the parameters and the outputs.</li>
+  <li>Add instructions if you have specific questions.</li>
+</ol>
+<p>Then press <b>Run research</b>. The progress shows under <b>Research jobs</b>. A report usually takes several minutes. You can leave the page while it runs, and press <b>Open</b> when it is done.</p>
+<p>To use the same setup again, give it a name and press <b>Save as template</b>.</p>
+</div>
+<figure><img src="img/research.png" alt="Research page: a text box with a request, a Plan with AI button, and the form below"><figcaption>Describe your request, or use the form.</figcaption></figure>
+</div>
+
+<h3>What you can ask for</h3>
+<table>
+  <tr><th style="width:27%">Research type</th><th>Example request</th></tr>
+  <tr><td>Company deep dive</td><td>Deep dive on Tata Steel for 5 years, focus on debt and cash flow</td></tr>
+  <tr><td>Sector research</td><td>Indian private banking sector with the top 5 banks compared</td></tr>
+  <tr><td>Competitor comparison</td><td>Compare TCS, Infosys and HCL Tech on growth, margins and valuation</td></tr>
+  <tr><td>Portfolio research</td><td>Review my portfolio: risks, concentration and technical position of each holding</td></tr>
+</table>
+
+<h3>Parameters: each one adds figures and sections to the report</h3>
+<table>
+  <tr><td style="width:27%">On by default</td><td>Revenue and profit growth; ROE, ROCE, ROA and margins; P/E and valuation; debt and cash flow; management and governance; risk assessment</td></tr>
+  <tr><td>Tick to add</td><td>Quarterly results; shareholding pattern; technical indicators; competitor benchmarking; news and developments; scenario analysis (bull, base and bear cases)</td></tr>
+</table>
+
+<h2>4. Read and download a report</h2>
+<p>Finished reports are on the <b>Reports &amp; Presentations</b> page. Open one to read it in the browser, or download it as <b>PDF</b>, <b>PPTX</b> (PowerPoint) or <b>XLSX</b> (Excel). You get the formats you ticked when you started it.</p>
+<figure><img src="img/report-top.png" alt="Top of a report with download buttons, content labels and a note that five figures could not be matched"><figcaption>The top of a report: downloads on the right, and the result of the figure check below them.</figcaption></figure>
+<p><b>The figures are calculated from data by the app. The AI only writes the text around them.</b> Every paragraph has a label that tells you how far to trust it:</p>
+<table>
+  <tr><th style="width:27%">Label</th><th>Meaning</th></tr>
+  <tr><td>Verified fact</td><td>States computed data or an exchange filing</td></tr>
+  <tr><td>Reported</td><td>Comes from a news report</td></tr>
+  <tr><td>AI interpretation</td><td>The AI's own reading of the facts</td></tr>
+  <tr><td>Background (unverified)</td><td>General industry knowledge from the AI, not from this report's data</td></tr>
+</table>
+<p>The AI chooses these labels, so it can get one wrong. As a second check, the app compares the figures in the text with the computed data. Any it can't match are listed under <b>Figures to verify</b>. Check those before you use them.</p>
+<p>The appendix lists the sources with links, the date of the data, the assumptions and how each figure was calculated.</p>
+
+<h2>5. Look up one company</h2>
+<p>Open <b>Fundamental &amp; Technical</b> and search for a company. The figures on this page are computed from data, not written by AI.</p>
+<figure class="mid" style="width:66%"><img src="img/analysis.png" alt="Company page with key figures and a price chart with moving averages"><figcaption>A company page. RSI and MACD charts are below the price chart. Example data.</figcaption></figure>
+<p>The tabs under the chart are <b>Financials</b>, <b>Technicals</b>, <b>Peers</b>, <b>News &amp; filings</b>, and <b>About &amp; shareholding</b>. The first visit to a company can take up to a minute while its data is collected.</p>
+
+<h2>6. Daily monitoring</h2>
+<p>The app follows your holdings and watchlist by itself. Times are Indian time.</p>
+<table>
+  <tr><th style="width:20%">Stage</th><th style="width:27%">When</th><th>What it does</th></tr>
+  <tr><td>Pre-market</td><td>08:30, Monday to Friday</td><td>Filings, overnight news, SEBI and RBI releases, upcoming events</td></tr>
+  <tr><td>Market hours</td><td>Every 15 minutes, 09:15 to 15:30, Monday to Friday</td><td>Checks delayed prices for unusual moves and volume</td></tr>
+  <tr><td>News &amp; filings</td><td>Every hour, 07:00 to 22:00, every day</td><td>Collects news, groups stories about the same event and rates them</td></tr>
+  <tr><td>Post-market</td><td>16:15, Monday to Friday</td><td>Closing prices, profit and loss, technical signals, shareholding changes</td></tr>
+  <tr><td>Evening brief</td><td>19:00, Monday to Friday</td><td>Writes the daily brief</td></tr>
+</table>
+<p>To change a time or switch a stage off, open <b>Automation &amp; Schedule</b>, edit the card and press <b>Save</b>. <b>Run now</b> starts a stage at once. The scheduled run still happens at its usual time.</p>
+<figure><img src="img/automation.png" alt="Five schedule cards, each with a time, an on/off box and a Run now button"></figure>
+
+<h3>Where to look each day</h3>
+<ul>
+  <li><b>Dashboard:</b> the latest brief, with what changed at each company and why it matters. Your portfolio value, recent alerts and sector moves are there too.</li>
+  <li><b>News Intelligence &rarr; Events:</b> news grouped by event, with links to the original stories. Filter by severity, category or company.</li>
+  <li><b>News Intelligence &rarr; Exchange filings:</b> official filings from NSE.</li>
+  <li><b>News Intelligence &rarr; Alerts:</b> everything that matched one of your alert rules. The red number in the menu counts unread alerts.</li>
+</ul>
+
+<h3>How news is rated</h3>
+<table>
+  <tr><th style="width:27%">Rating</th><th>Meaning</th></tr>
+  <tr><td>Critical</td><td>Possible fraud, regulatory penalty, default, major disruption or auditor resignation</td></tr>
+  <tr><td>Important</td><td>Weaker earnings, major contracts, senior resignations, rating changes, large deals</td></tr>
+  <tr><td>Informational</td><td>Routine filings, product launches and general industry news</td></tr>
+</table>
+<p style="break-before:avoid">Each event also shows how well it is confirmed: <b>Verified filing</b>, <b>Media report</b>, or <b>Unconfirmed / rumour</b>.</p>
+
+<h2>7. Change the settings</h2>
+<table>
+  <tr><th style="width:27%">Box in Settings</th><th>Use it to</th></tr>
+  <tr><td>AI model</td><td>Change the API key or the model, and test the connection</td></tr>
+  <tr><td>Monitoring thresholds</td><td>Set what counts as a big price move, a volume spike or an extreme RSI</td></tr>
+  <tr><td>Alert rules</td><td>Switch alerts on or off, and add your own. The ready-made rules cover critical news, important news on holdings, unusual price or volume moves, a fall below the 200-day average, extreme RSI, promoter holding changes, and events within 3 days</td></tr>
+  <tr><td>Custom sectors</td><td>Make your own group of companies, such as Chemicals, for sector research</td></tr>
+  <tr><td>Reference data and sources</td><td>Update the list of companies and sectors</td></tr>
+</table>
+<p>The <b>AI Agents</b> page shows every call to the AI: what was sent, what came back and which model answered.</p>
+
+<h2>8. Use it from other apps and AI agents</h2>
+<p>The app can share some of its functions on the platform. To turn this on, open the app on the platform, then <b>Sharing &rarr; Agent access (MCP) &rarr; Expose to agents</b>.</p>
+<p>An agent can then look up companies, read your portfolio, watchlist, news, alerts and reports, add a company to the watchlist, and plan or start research. It can't delete anything or change settings. Only calls made on the owner's behalf are answered.</p>
+
+<h2>9. If something goes wrong</h2>
+<table>
+  <thead><tr><th style="width:44%">What you see</th><th>What to do</th></tr></thead>
+  <tr><td>No LLM API key is set</td><td>Add your key in Settings &rarr; AI model</td></tr>
+  <tr><td>The LLM API key is wrong, expired or deleted</td><td>Create a new key on the platform and save it in Settings</td></tr>
+  <tr><td>The account that owns the LLM API key has no credits left</td><td>Add credits to that account, then run the job again</td></tr>
+  <tr><td>The LLM API is busy or starting</td><td>Wait a few minutes, then run the job again</td></tr>
+  <tr><td>A research job shows Failed</td><td>Read the reason under the job, fix it and press <b>Retry</b></td></tr>
+  <tr><td>This section could not be generated</td><td>Run the report again. The other sections are complete</td></tr>
+  <tr><td>Could not match: (a name)</td><td>Find the company with the search box, by name or NSE symbol</td></tr>
+  <tr><td>This app is private to its owner</td><td>Someone else signed in first. Ask them, or install your own copy</td></tr>
+  <tr><td>The platform's sign-in service can't be reached</td><td>Wait a minute, then reload. Still there? Tell the platform admin</td></tr>
+  <tr><td>No news, or an empty brief</td><td>Add holdings or a watchlist first. Then run <b>News &amp; filings</b> and, when it has finished, <b>Evening brief</b> on the Automation page</td></tr>
+</table>
+
+<div class="keep">
+<h2>Good to know</h2>
+<ul>
+  <li><b>History is limited.</b> Free data usually covers about 4 financial years, even if you choose 10. The report states what it covers.</li>
+  <li><b>Prices are not live.</b> They are closing prices or delayed. Don't use them for trading during the day.</li>
+  <li><b>Amounts</b> are in rupees, usually in crore. FY26 means the year that ended in March 2026.</li>
+  <li><b>AI use costs credits.</b> Reports, news rating and the daily brief use the credits of the account that owns the API key.</li>
+  <li><b>What is sent to the AI:</b> the facts for each report and, for the daily brief and portfolio research, details of your holdings and their value. They go to the INSTAVIV LLM API.</li>
+  <li><b>Keep the API key private.</b> If someone else has seen it, delete it on the platform and create a new one.</li>
+</ul>
+</div>
+</body>
+</html>
