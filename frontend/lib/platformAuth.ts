@@ -61,14 +61,15 @@ async function json(r: Response) {
 let enabledCache: boolean | null = null;
 
 export async function ssoEnabled(): Promise<boolean> {
-  if (enabledCache !== null) return enabledCache;
-  try {
-    const r = await fetch("/api/auth/platform-config");
-    enabledCache = r.ok && (await json(r)).sso_enabled === true;
-  } catch {
-    enabledCache = false;
+  // Only a real answer is remembered: right after a start the page can be up a few seconds before the backend.
+  for (let i = 0; enabledCache === null && i < 6; i++) {
+    if (i) await new Promise((done) => setTimeout(done, 1500));
+    try {
+      const r = await fetch("/api/auth/platform-config");
+      if (r.ok) enabledCache = (await json(r)).sso_enabled === true;
+    } catch {}
   }
-  return enabledCache;
+  return enabledCache ?? false;
 }
 
 async function me(): Promise<User | null> {
@@ -96,7 +97,8 @@ export async function signIn({ force = false } = {}): Promise<AuthState> {
   const data = await json(r);
   if (!r.ok) {
     console.warn("[auth] platform sign-in refused:", r.status);
-    return { mode: "signed-out", error: r.status === 403 ? data.detail : undefined };
+    const down = r.status >= 500 ? "The platform's sign-in service can't be reached. Try again in a minute." : undefined;
+    return { mode: "signed-out", error: r.status === 403 ? data.detail : down };
   }
   ls(SIGNED_OUT, null);
   ls(LAST, mark(token));

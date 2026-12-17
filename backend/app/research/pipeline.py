@@ -12,7 +12,7 @@ from app.agents.news import classify
 from app.analytics.metrics_catalog import METRICS
 from app.config import DISCLAIMER
 from app.db.models import Company, FactsheetSnapshot, Report, ResearchJob, Sector
-from app.llm.client import LLMClient
+from app.llm.client import LLMClient, LLMSetupError
 from app.outputs.charts import build_charts
 from app.providers import exchange
 from app.research import factsheet as fs
@@ -139,6 +139,8 @@ def write(db: Session, job_id: str, snapshot_id: int) -> str:
         update_job(db, job_id, progress=38, stage="News Analyst: classifying news and filings")
         try:
             facts["news_classified"] = _classify_news(client, facts, subject, job_id)
+        except LLMSetupError:  # no key, or no credits: fail the job with that reason, not a report of empty sections
+            raise
         except Exception as e:
             log.warning("news classification failed: %s", e)
             facts["news_classified"] = []
@@ -154,6 +156,8 @@ def write(db: Session, job_id: str, snapshot_id: int) -> str:
         try:
             written[sid] = write_section(client, d["agent"], d["title"], guidance, sfacts, subject=subject,
                                          instructions=spec.instructions, job_id=job_id)
+        except LLMSetupError:
+            raise
         except Exception as e:
             log.exception("section %s failed", sid)
             written[sid] = {"paragraphs": [{"text": f"This section could not be generated ({e}).",
@@ -178,6 +182,8 @@ def write(db: Session, job_id: str, snapshot_id: int) -> str:
             written[sid] = write_section(client, "report_writer", SECTION_DEFS[sid]["title"], guidance,
                                          {"headline_facts": head, "section_findings": digest}, subject=subject,
                                          instructions=spec.instructions, job_id=job_id)
+        except LLMSetupError:
+            raise
         except Exception as e:
             written[sid] = {"paragraphs": [{"text": f"This section could not be generated ({e}).",
                                             "basis": "ai_interpretation"}], "key_points": [], "error": str(e)}
@@ -205,7 +211,7 @@ def write(db: Session, job_id: str, snapshot_id: int) -> str:
     report = Report(
         job_id=job_id, title=spec.title or default_title(spec, names), entity=",".join(spec.entities) or "portfolio",
         research_type=spec.research_type, spec=spec.model_dump(), sections=sections, charts=charts, flags=flags,
-        sources=facts.get("sources", []), appendix=appendix(facts, spec), model=client.config.model, files={},
+        sources=facts.get("sources", []), appendix=appendix(facts, spec), model=(", ".join(client.models_used) or client.config.model)[:64], files={},
     )
     db.add(report)
     db.commit()
@@ -241,7 +247,7 @@ def appendix(facts: dict, spec: ResearchSpec) -> dict:
         "Prices are daily closes adjusted for splits and dividends; data may be delayed by up to one trading day.",
         "Where EPS is not reported by the source it is derived as PAT / shares outstanding.",
         "Exchange filings come from NSE's public RSS feeds and cover the period the application has been collecting them.",
-        "News items are from public RSS feeds (Google News and publishers) and are classified by a local AI model; "
+        "News items are from public RSS feeds (Google News and publishers) and are classified by an AI model; "
         "verify important items at the original source.",
     ]
     if t == "company":

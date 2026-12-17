@@ -142,7 +142,7 @@ The platform compose file differs from the local one in five ways:
 
 - `AUTH_MODE: platform` turns on WorkflowHub sign-in.
 - Only `web` publishes a port, and only the container port (3000).
-- Every service spells out its own `environment`, with no YAML anchors and no `.env`.
+- Every service spells out its own `environment`, with no YAML anchors. Only the LLM API key comes from `.env`.
 - Data is in named volumes.
 - The API starts serving right after migrations and runs the first-run bootstrap in the background, so the platform's 30-second start-up check passes.
 
@@ -150,7 +150,7 @@ The platform compose file differs from the local one in five ways:
 
 - `GET /api/auth/platform-config` returns `{"sso_enabled": true}`, so the platform puts its sign-in gate in front of the app.
 - The page sends the platform token to `POST /api/auth/platform-session`. The backend verifies it with the platform's auth service (`WFH_AUTH_SERVICE_URL`/tokens/details). On success it stores the session in an HttpOnly cookie, so downloads and chart images are authenticated too.
-- Every `/api` route except `/api/auth/*` requires a verified user. Any error fails closed with a 401.
+- Every `/api` route except `/api/auth/*` requires a verified user. A refused token gets 401 and an unreachable auth service gets 503; neither ever opens a session.
 - When the app is opened outside the gate, it shows a form that signs in with the platform email and password.
 - **The app is single-user.** The first platform user to sign in through the browser becomes its owner, and only that person gets in, in the browser or through an agent. The owner is recorded by email and by platform user id. An optional `ALLOWED_EMAILS` environment value (comma-separated) on the backend services replaces this with a fixed list. Everyone on the list shares the same portfolio and watchlist.
 
@@ -167,13 +167,22 @@ WorkflowHub forwards each call with a signed `X-Wfh-User` header naming the pers
 - a bad signature, audience, issuer or expiry gets 401, and the request never falls back to another credential
 - a valid person who is not the owner gets 403
 
-From a script, call an endpoint with the owner's platform token: `curl https://<app>.instaviv.in/api/portfolio -H "X-Auth-Token: <platform token>"`.
+From a script, call an endpoint with the owner's platform token: `curl https://<app>.instavivai.com/api/portfolio -H "X-Auth-Token: <platform token>"`.
 
 The local `docker compose up` leaves `AUTH_MODE` unset, so it runs without a login.
 
-The workers reach Ollama at `OLLAMA_URL` (default `http://192.168.0.84:11434`). That address must be reachable from the WorkflowHub host.
+**AI model.** The upload uses the INSTAVIV LLM API (`https://llm.instavivai.com/v1`, model `gpt-oss:20b`), not Ollama:
 
-To upload: open WorkflowHub's upload page, choose the zip and watch the build log. The first start takes about a minute. Then open the app right away, so that you become its owner. Uploading again with the same `key` creates a new version.
+- The API key goes in `deploy/workflowhub/.env` as `LLM_API_KEY=...` before you build the zip. Git ignores the file, the zip carries it at its root, and WorkflowHub leaves it out when the app's code is downloaded. Anyone with the zip can read the key, so do not share the zip.
+- Or leave it empty and enter the key in the app under Settings → AI model (**Test connection**, then **Save**). A key saved there is kept in the app's database, is never sent back to the browser, and replaces the one from `.env`. With no key at all, research jobs fail with "No LLM API key is set".
+- **Two models are used.** The API gives `gpt-oss:20b` only about 4,096 tokens for prompt, thinking and answer together (measured 17 Dec 2026) and silently drops part of a longer prompt. So short prompts go to `gpt-oss:20b`, and longer ones, or ones it fails to answer, go to the API's `auto` model (`qwen3.5:9b` when measured). The AI Agents page shows which model answered each call. If the server's window is raised, raise **Context window** in Settings to match, and `gpt-oss:20b` handles more.
+- The API replaces the caller's system message with its own, so for this provider the app sends its instructions inside the user message.
+- Answers are limited to 2,048 tokens. When one is cut off, the app asks again for a shorter one.
+- On "too many requests" or "model busy" the app waits and tries again. With a bad key or no credits, the research job stops and shows the reason.
+- If the API's safety check blocks a news story, only that story is left unclassified.
+- The text sent to the API includes the facts for a report and, for the daily brief, portfolio totals and holdings.
+
+To upload: open WorkflowHub's upload page, choose the zip and watch the build log. The first start takes about a minute. Then open the app right away, so that you become its owner, and press Settings → AI model → Test connection. Uploading again with the same `key` creates a new version.
 
 ## Development
 

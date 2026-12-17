@@ -22,8 +22,8 @@ AUTH_MODE=none (the default for a local `docker compose up`) switches all of thi
 platform AUTH_MODE=platform is set in the upload's docker-compose.yml; as a safety net, the
 presence of WFH_AUTH_SERVICE_URL (injected by WorkflowHub) also turns it on.
 
-Every failure path fails CLOSED: a bad token, a refused token, a bad signature, a timeout or an
-unreachable auth service never yields a session.
+Every failure path fails CLOSED: a bad token, a refused token or a bad signature is a 401, and an
+auth service that cannot be reached is a 503. None of them ever yields a session.
 """
 from __future__ import annotations
 
@@ -44,7 +44,9 @@ from app.db.session import session_scope
 
 log = logging.getLogger("asi.sso")
 
-AUTH_URL = os.getenv("WFH_AUTH_SERVICE_URL", "http://192.168.0.84:5001/api").rstrip("/")
+# Set by WorkflowHub when the app starts. Never point this at another server: a platform token is only known to
+# the auth service that issued it. The default is for local runs.
+AUTH_URL = os.getenv("WFH_AUTH_SERVICE_URL", "http://localhost:5001/api").rstrip("/")
 AUTH_MODE = (os.getenv("AUTH_MODE") or ("platform" if os.getenv("WFH_AUTH_SERVICE_URL") else "none")).lower()
 ALLOWED_EMAILS = {e.strip().lower() for e in os.getenv("ALLOWED_EMAILS", "").split(",") if e.strip()}
 # Set by WorkflowHub when the app starts: the key and audience of the signed X-Wfh-User header it adds to
@@ -68,6 +70,13 @@ def enabled() -> bool:
 
 # ----------------------------------------------------------------------------- identity
 
+class AuthUnavailable(Exception):
+    """The auth service could not be asked. Not the same as a refused token: signing in again will not help."""
+
+
+UNAVAILABLE = "Auth service unavailable"
+
+
 def verify_platform_token(token: str) -> dict | None:
     """Who owns this platform token, per the auth service (cached 60 s). None = not signed in."""
     now = time.monotonic()
@@ -78,8 +87,11 @@ def verify_platform_token(token: str) -> dict | None:
     try:
         r = httpx.get(f"{AUTH_URL}/tokens/details", headers={"X-Auth-Token": token}, timeout=8)
     except httpx.HTTPError as e:
-        log.warning("[SSO] auth service unreachable: %s", type(e).__name__)
-        return None
+        log.warning("[SSO] Auth service unavailable at %s: %s", AUTH_URL, type(e).__name__)
+        raise AuthUnavailable from e
+    if r.status_code >= 500:
+        log.warning("[SSO] Auth service unavailable at %s: status %s", AUTH_URL, r.status_code)
+        raise AuthUnavailable
     if r.status_code != 200:
         # The body tells an expired token apart from one minted by another auth service.
         log.warning("[SSO] token rejected by auth service (%s): %s", r.status_code, (r.text or "")[:200])
@@ -160,7 +172,10 @@ def _identify(wfh_user: str | None, token: str | None) -> tuple[dict | None, int
     if wfh_user:  # a call forwarded by WorkflowHub (another app or an AI agent): never fall back to other credentials
         info = verify_wfh_user(wfh_user)
     elif token:
-        info = verify_platform_token(token)
+        try:
+            info = verify_platform_token(token)
+        except AuthUnavailable:
+            return None, 503
     else:
         info = None
     if info is None:
@@ -175,6 +190,7 @@ def _caller(request: Request) -> tuple[dict | None, int]:
 
 
 FORBIDDEN = "This app is private to its owner."
+REFUSALS = {401: "Not signed in", 403: FORBIDDEN, 503: UNAVAILABLE}
 
 
 async def auth_middleware(request: Request, call_next):
@@ -184,10 +200,8 @@ async def auth_middleware(request: Request, call_next):
     if not enabled() or not path.startswith("/api/") or path.startswith(PUBLIC_PREFIXES) or request.method == "OPTIONS":
         return await call_next(request)
     info, status = await run_in_threadpool(_caller, request)
-    if status == 401:
-        return JSONResponse({"detail": "Not signed in"}, status_code=401)
-    if status == 403:
-        return JSONResponse({"detail": FORBIDDEN}, status_code=403)
+    if status != 200:
+        return JSONResponse({"detail": REFUSALS[status]}, status_code=status)
     request.state.user = info
     return await call_next(request)
 
@@ -217,7 +231,10 @@ def platform_config():
 def _session(token: str, request: Request, response: Response) -> dict:
     if not enabled():
         raise HTTPException(404, "Platform sign-in is not enabled")
-    info = verify_platform_token(token)
+    try:
+        info = verify_platform_token(token)
+    except AuthUnavailable:
+        raise HTTPException(503, UNAVAILABLE)
     if not info:
         raise HTTPException(401, "Invalid or expired platform session")
     if not is_allowed(info["email"], info["sub"], claim=True):
@@ -240,8 +257,9 @@ def login(body: LoginIn, request: Request, response: Response):
         raise HTTPException(404, "Platform sign-in is not enabled")
     try:
         r = httpx.post(f"{AUTH_URL}/users/login", json={"email": body.email, "password": body.password}, timeout=10)
-    except httpx.HTTPError:
-        raise HTTPException(503, "Auth service unavailable")
+    except httpx.HTTPError as e:
+        log.warning("[SSO] Auth service unavailable at %s: %s", AUTH_URL, type(e).__name__)
+        raise HTTPException(503, UNAVAILABLE)
     try:
         data = r.json() or {}
     except ValueError:
@@ -257,7 +275,7 @@ def me(request: Request):
         return {"user": None, "auth_mode": AUTH_MODE}
     info, status = _caller(request)
     if status != 200:
-        raise HTTPException(status, "Not signed in" if status == 401 else FORBIDDEN)
+        raise HTTPException(status, REFUSALS[status])
     return {"user": {"email": info["email"], "name": info["name"]}, "auth_mode": AUTH_MODE}
 
 

@@ -2,7 +2,7 @@
 # scripts/make_workflowhub_zip.py. No `path` and no inputs/outputs: that makes it an APPLICATION.
 name: AI Stock Intelligence
 key: ai-financial-research            # permanent id: never change it (a re-upload with the same key = new version)
-description: AI equity research, reports and daily portfolio monitoring for Indian (NSE/BSE) stocks, using a local LLM.
+description: AI equity research, reports and daily portfolio monitoring for Indian (NSE/BSE) stocks, using the INSTAVIV LLM API.
 
 entrypoint:
   type: http

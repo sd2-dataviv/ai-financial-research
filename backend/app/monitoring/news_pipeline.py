@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.agents.news import classify
 from app.db.models import Company, CorporateEvent, NewsCluster, NewsItem
 from app.db.session import inserted, session_scope
-from app.llm.client import LLMClient
+from app.llm.client import LLMClient, LLMSetupError
 from app.monitoring.tracked import tracked_symbols
 from app.providers import news as feeds
 from app.providers.names import build_matcher, context_rejects, short_name
@@ -249,6 +249,9 @@ def classify_pending(limit: int = 60) -> int:
             try:
                 res = classify(client, [{k: v for k, v in p.items() if k != "cluster"} | {"title": f"[{p['about']}] {p['title']}"}
                                         for p in batch], subject)
+            except LLMSetupError as e:
+                log.warning("news classification stopped: %s", e)
+                break
             except Exception as e:
                 log.warning("classification batch failed: %s", e)
                 continue

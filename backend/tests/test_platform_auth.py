@@ -49,13 +49,31 @@ def test_verify_fails_closed(monkeypatch):
         raise httpx.ConnectError("down")
 
     monkeypatch.setattr(pa.httpx, "get", boom)
-    assert pa.verify_platform_token("t1") is None
+    with pytest.raises(pa.AuthUnavailable):
+        pa.verify_platform_token("t1")
+    monkeypatch.setattr(pa.httpx, "get", lambda *a, **k: _Resp(502, None, "bad gateway"))
+    with pytest.raises(pa.AuthUnavailable):
+        pa.verify_platform_token("t1")
     monkeypatch.setattr(pa.httpx, "get", lambda *a, **k: _Resp(401, {"detail": "expired"}, "expired"))
     assert pa.verify_platform_token("t2") is None
     monkeypatch.setattr(pa.httpx, "get", lambda *a, **k: _Resp(200, None, "not json"))
     assert pa.verify_platform_token("t3") is None
     monkeypatch.setattr(pa.httpx, "get", lambda *a, **k: _Resp(200, {"full_name": "No id"}))
     assert pa.verify_platform_token("t4") is None
+
+
+def test_auth_service_down_is_503_and_never_a_session(client, monkeypatch):
+    def boom(*a, **k):
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(pa.httpx, "get", boom)
+    monkeypatch.setattr(pa.httpx, "post", boom)
+    assert client.get("/api/ping", headers={"Authorization": "Bearer t"}).status_code == 503
+    assert client.get("/api/auth/me", headers={"Authorization": "Bearer t"}).status_code == 503
+    r = client.post("/api/auth/platform-session", json={"token": "t"})
+    assert r.status_code == 503 and "set-cookie" not in r.headers
+    assert client.post("/api/auth/login", json={"email": "a@b.c", "password": "x"}).status_code == 503
+    assert client.get("/api/ping").status_code == 401  # nobody signed in at all
 
 
 def test_verify_success_is_cached(monkeypatch):

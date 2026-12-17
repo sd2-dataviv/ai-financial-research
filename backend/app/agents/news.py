@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.agents.base import compact
-from app.llm.client import LLMClient
+from app.llm.client import LLMClient, LLMRefused
 
 Category = Literal["business_performance", "management", "financial_distress", "legal_regulatory", "operations",
                    "competition", "government_policy", "corporate_action", "market_sentiment", "other"]
@@ -52,6 +52,19 @@ For each item (identified by index) return:
 Use only the item text. Do not invent details."""
 
 
+def _ask(client: LLMClient, payload: list[dict], subject: str, job_id: str | None) -> dict[int, NewsClass]:
+    """Classify one batch. If the API's safety check refuses it, split it, so one blocked story does not cost the rest."""
+    try:
+        res = client.structured("news_analyst", SYSTEM, f"Subject: {subject}\nITEMS:\n{compact(payload, 20000)}",
+                                NewsBatch, job_id=job_id)
+        return {c.index: c for c in res.items}
+    except LLMRefused:
+        if len(payload) == 1:
+            return {}
+        mid = len(payload) // 2
+        return _ask(client, payload[:mid], subject, job_id) | _ask(client, payload[mid:], subject, job_id)
+
+
 def classify(client: LLMClient, items: list[dict], subject: str, job_id: str | None = None,
              batch_size: int = 10) -> list[dict]:
     """items: [{title, summary?, publisher?, published_at?, origin}] -> same items with classification fields."""
@@ -62,9 +75,7 @@ def classify(client: LLMClient, items: list[dict], subject: str, job_id: str | N
                     "publisher": it.get("publisher"), "date": (it.get("published_at") or "")[:10],
                     "origin": it.get("origin") or ("exchange_filing" if it.get("type") else "news")}
                    for i, it in enumerate(batch)]
-        res = client.structured("news_analyst", SYSTEM,
-                                f"Subject: {subject}\nITEMS:\n{compact(payload, 20000)}", NewsBatch, job_id=job_id)
-        by_idx = {c.index: c for c in res.items}
+        by_idx = _ask(client, payload, subject, job_id)
         for i, it in enumerate(batch):
             c = by_idx.get(i)
             merged = dict(it)

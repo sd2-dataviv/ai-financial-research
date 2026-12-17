@@ -11,7 +11,7 @@ export default function SettingsPage() {
   if (settings.isLoading) return <Page title="Settings"><Spinner /></Page>;
   if (settings.error) return <Page title="Settings"><ErrorBox error={settings.error} /></Page>;
   return (
-    <Page title="Settings" subtitle="Local AI model, monitoring thresholds, alert rules, sectors and reference data.">
+    <Page title="Settings" subtitle="AI model, monitoring thresholds, alert rules, sectors and reference data.">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <LLMSettings initial={settings.data.llm} />
         <MonitoringSettings initial={settings.data.monitoring} />
@@ -23,16 +23,38 @@ export default function SettingsPage() {
   );
 }
 
+const OLLAMA = { provider: "ollama", url: "http://localhost:11434", model: "gpt-oss:20b", embed_model: "bge-m3", num_ctx: 16384 };
+const INSTAVIV = { provider: "openai", url: "https://llm.instavivai.com/v1", model: "gpt-oss:20b", embed_model: "auto", num_ctx: 4096 };
+
 function LLMSettings({ initial }: { initial: any }) {
   const qc = useQueryClient();
   const [v, setV] = useState(initial);
-  const save = useMutation({ mutationFn: () => put("/settings/llm", { ...v, num_ctx: Number(v.num_ctx) }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["settings"] }); qc.invalidateQueries({ queryKey: ["health"] }); } });
-  const test = useMutation({ mutationFn: () => post("/settings/llm/test", { ...v, num_ctx: Number(v.num_ctx) }) });
+  const body = () => ({ ...v, num_ctx: Number(v.num_ctx), max_tokens: Number(v.max_tokens) });
+  const isApi = v.provider === "openai";
+  // The stored key is never sent back to the page; an empty box keeps it.
+  const save = useMutation({ mutationFn: () => put("/settings/llm", body()), onSuccess: (saved) => { setV(saved); qc.invalidateQueries({ queryKey: ["settings"] }); qc.invalidateQueries({ queryKey: ["health"] }); } });
+  const test = useMutation({ mutationFn: () => post("/settings/llm/test", body()) });
   const t = test.data;
   return (
-    <Card title="Local AI model (Ollama)">
+    <Card title="AI model">
+      {isApi && !v.api_key_set && (
+        <p className="mb-3 rounded-md border border-line bg-page px-3 py-2 text-sm">
+          No API key is set yet, so research, news classification and the daily brief cannot run. Create a key in the platform under Settings → API Keys, paste it below and press Save.
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Ollama URL"><input className={inputCls} value={v.url} onChange={(e) => setV({ ...v, url: e.target.value })} /></Field>
+        <Field label="Provider">
+          <select className={inputCls} value={v.provider} onChange={(e) => { const p = e.target.value; test.reset(); setV({ ...v, api_key: "", ...(p === initial.provider ? { provider: p, url: initial.url, model: initial.model, embed_model: initial.embed_model, num_ctx: initial.num_ctx } : p === "openai" ? INSTAVIV : OLLAMA) }); }}>
+            <option value="openai">INSTAVIV LLM API (OpenAI-compatible)</option>
+            <option value="ollama">Ollama server</option>
+          </select>
+        </Field>
+        {isApi && (
+          <Field label="API key" hint={v.api_key_set ? "A key is saved. Leave empty to keep it." : "Stored on the server and never shown again."}>
+            <input className={inputCls} type="password" autoComplete="new-password" value={v.api_key ?? ""} placeholder={v.api_key_set ? "••••••••" : ""} onChange={(e) => setV({ ...v, api_key: e.target.value })} />
+          </Field>
+        )}
+        <Field label={isApi ? "Base URL" : "Ollama URL"}><input className={inputCls} value={v.url} onChange={(e) => setV({ ...v, url: e.target.value })} /></Field>
         <Field label="Model" hint="Writes reports, classifies news and plans research.">
           {t?.models?.length ? (
             <select className={inputCls} value={v.model} onChange={(e) => setV({ ...v, model: e.target.value })}>
@@ -41,8 +63,11 @@ function LLMSettings({ initial }: { initial: any }) {
           ) : <input className={inputCls} value={v.model} onChange={(e) => setV({ ...v, model: e.target.value })} />}
         </Field>
         <Field label="Embedding model" hint="Groups related news stories."><input className={inputCls} value={v.embed_model} onChange={(e) => setV({ ...v, embed_model: e.target.value })} /></Field>
-        <Field label="Context window (tokens)"><input className={inputCls} type="number" step={1024} value={v.num_ctx} onChange={(e) => setV({ ...v, num_ctx: e.target.value })} /></Field>
-        <Field label="Reasoning effort" hint="For gpt-oss models. Higher is slower.">
+        {isApi && (
+          <Field label="Longest answer (tokens)" hint="The INSTAVIV API allows up to 2048."><input className={inputCls} type="number" step={256} value={v.max_tokens} onChange={(e) => setV({ ...v, max_tokens: e.target.value })} /></Field>
+        )}
+          <Field label="Context window (tokens)" hint={isApi ? "What the server gives this model. Prompts too long for it go to the API's auto model." : undefined}><input className={inputCls} type="number" step={1024} value={v.num_ctx} onChange={(e) => setV({ ...v, num_ctx: e.target.value })} /></Field>
+        <Field label="Reasoning effort" hint={isApi ? "Only used if the API supports it. The INSTAVIV API does not." : "For gpt-oss models. Higher is slower."}>
           <select className={inputCls} value={v.think} onChange={(e) => setV({ ...v, think: e.target.value })}>
             <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
           </select>
@@ -55,9 +80,18 @@ function LLMSettings({ initial }: { initial: any }) {
       </div>
       {t && (
         <div className="mt-3 space-y-1 rounded-md border border-line bg-page p-3 text-sm">
-          <Row ok={!t.error || t.models} label={`Server ${t.url}`} />
-          <Row ok={t.model_available} label={`Model ${t.model} ${t.model_available ? "installed" : "not found"}`} />
-          <Row ok={t.embed_model_available} label={`Embedding model ${v.embed_model} ${t.embed_model_available ? "installed" : "not found"}`} />
+          <Row ok={!t.error || !!t.models} label={`Server ${t.url}`} />
+          {t.provider === "openai" ? (
+            <>
+              {t.answered_by && <Row ok label={t.answered_by === t.model ? `Model ${t.model}` : `Asked for ${t.model}; the server answered with ${t.answered_by}`} />}
+              {t.embed_model_available != null && <Row ok={t.embed_model_available} label={`Embedding model ${v.embed_model}`} />}
+            </>
+          ) : (
+            <>
+              <Row ok={t.model_available} label={`Model ${t.model} ${t.model_available ? "installed" : "not found"}`} />
+              <Row ok={t.embed_model_available} label={`Embedding model ${v.embed_model} ${t.embed_model_available ? "installed" : "not found"}`} />
+            </>
+          )}
           {t.reply != null && <Row ok={!!t.reply} label={`Test reply: “${t.reply}”`} />}
           {t.error && <p className="text-xs text-neg">{t.error}</p>}
         </div>

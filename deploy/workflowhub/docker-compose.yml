@@ -3,9 +3,11 @@
 # Differs from the repo's local docker-compose.yml because WorkflowHub rebuilds this file and keeps only
 # build/image, command, entrypoint, environment, ports, depends_on, healthcheck, restart and NAMED volumes:
 #   - ports list container ports only (the platform picks host ports); db, redis and api publish none,
-#   - no env_file / .env (not in the zip) and no YAML anchors: every service spells out its environment,
+#   - no YAML anchors: every service spells out its environment,
 #   - AUTH_MODE=platform turns on WorkflowHub sign-in (backend/app/platform_auth.py); the first user to sign in
 #     becomes the owner. WorkflowHub injects WFH_AUTH_SERVICE_URL and WFH_APP_API_SECRET/_AUDIENCE at start.
+#   - the AI model is the INSTAVIV LLM API. Its key comes from .env (LLM_API_KEY; deploy/workflowhub/.env,
+#     which git ignores). A key saved on the app's Settings page replaces it.
 
 services:
   web:                                   # the front door (node.yaml entrypoint.port 3000)
@@ -19,17 +21,17 @@ services:
     # Migrations, then serve at once; first-run bootstrap (NSE symbol master, sector lists) runs in the
     # background so the site and /api/auth/platform-config answer within the platform's start-up check.
     command: sh -c "alembic upgrade head && (python -m app.bootstrap &) && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-keep-alive 75"
+    env_file: .env
     environment:
       AUTH_MODE: platform
       DATABASE_URL: postgresql+psycopg://asi:asi@db:5432/asi
       REDIS_URL: redis://redis:6379/0
       DATA_DIR: /data
       TIMEZONE: Asia/Kolkata
-      OLLAMA_URL: http://192.168.0.84:11434
-      OLLAMA_MODEL: gpt-oss:20b
-      OLLAMA_EMBED_MODEL: bge-m3
-      OLLAMA_NUM_CTX: "16384"
-      OLLAMA_THINK: low
+      LLM_PROVIDER: openai
+      LLM_URL: https://llm.instavivai.com/v1
+      LLM_MODEL: gpt-oss:20b
+      LLM_EMBED_MODEL: auto
     volumes:
       - appdata:/data
     depends_on:
@@ -46,17 +48,17 @@ services:
   worker:
     build: ./backend
     command: celery -A app.worker.celery_app worker -Q data,render -c 4 -n data@%h --loglevel=INFO
+    env_file: .env
     environment:
       AUTH_MODE: platform
       DATABASE_URL: postgresql+psycopg://asi:asi@db:5432/asi
       REDIS_URL: redis://redis:6379/0
       DATA_DIR: /data
       TIMEZONE: Asia/Kolkata
-      OLLAMA_URL: http://192.168.0.84:11434
-      OLLAMA_MODEL: gpt-oss:20b
-      OLLAMA_EMBED_MODEL: bge-m3
-      OLLAMA_NUM_CTX: "16384"
-      OLLAMA_THINK: low
+      LLM_PROVIDER: openai
+      LLM_URL: https://llm.instavivai.com/v1
+      LLM_MODEL: gpt-oss:20b
+      LLM_EMBED_MODEL: auto
     volumes:
       - appdata:/data
     depends_on:
@@ -64,21 +66,21 @@ services:
       redis: {condition: service_started}
     restart: unless-stopped
 
-  # All LLM calls, one at a time (Ollama serves requests sequentially).
+  # All LLM calls, one at a time, which also keeps well inside the API's 60 requests a minute.
   worker-llm:
     build: ./backend
     command: celery -A app.worker.celery_app worker -Q llm -c 1 -n llm@%h --loglevel=INFO
+    env_file: .env
     environment:
       AUTH_MODE: platform
       DATABASE_URL: postgresql+psycopg://asi:asi@db:5432/asi
       REDIS_URL: redis://redis:6379/0
       DATA_DIR: /data
       TIMEZONE: Asia/Kolkata
-      OLLAMA_URL: http://192.168.0.84:11434
-      OLLAMA_MODEL: gpt-oss:20b
-      OLLAMA_EMBED_MODEL: bge-m3
-      OLLAMA_NUM_CTX: "16384"
-      OLLAMA_THINK: low
+      LLM_PROVIDER: openai
+      LLM_URL: https://llm.instavivai.com/v1
+      LLM_MODEL: gpt-oss:20b
+      LLM_EMBED_MODEL: auto
     volumes:
       - appdata:/data
     depends_on:
